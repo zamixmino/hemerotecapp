@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HEMEROTECAPP</title>
+    <meta name="description" content="El juego donde el Ecce Homo y el fin del mundo maya conviven.">
+
+    <link rel="stylesheet" href="css/styles.css">
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;700;900&display=swap" rel="stylesheet">
+    <!-- Socket.io -->
+    <script src="/socket.io/socket.io.js"></script>
+    <script src="js/client.js" defer></script>
+    <script src="js/ui.js" type="module"></script>
+    <script src="js/app.js" type="module"></script>
+</head>
+
+<body>
+    <div id="app">
+        <!-- TOAST / NOTIFICATION -->
+        <div id="toast" class="toast">Mensaje de sistema</div>
+
+        <!-- HEADER -->
+        <header class="main-header">
+            <h1 class="game-title">HEMEROTEC<span class="highlight">APP</span></h1>
+            <div id="room-display" class="hidden" style="font-size: 0.9rem; color: var(--text-muted); margin-top: 5px;">
+                Sala: <strong id="room-code-display" style="color:white; letter-spacing: 2px;">...</strong>
+            </div>
+        </header>
+
+        <!-- SCREENS -->
+        <main class="screens-wrapper">
+
+            <!-- LOBBY SCREEN -->
+            <section id="screen-setup" class="screen active">
+                <h2 class="section-title">Multijugador</h2>
+
+                <!-- STEP 1: INITIAL VIEW -->
+                <div id="lobby-menu">
+                    <div class="login-container">
+                        <div class="input-group">
+                            <label style="font-size: 1.2rem;">¿Cómo te llamas?</label>
+                            <input type="text" id="player-name-input" class="team-input large-input"
+                                placeholder="Tu Nombre" maxlength="12">
+                        </div>
+
+                        <div class="buttons-row">
+                            <button id="btn-open-create" class="btn-primary">Crear Partida</button>
+                            <button id="btn-open-join" class="btn-secondary">Unirse a Sala</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- MODAL CREATE -->
+                <div id="modal-create-room" class="modal hidden">
+                    <div class="modal-content">
+                        <h3>Configurar Partida</h3>
+
+                        <div style="margin: 20px 0; text-align: left;">
+                            <label style="display:block; margin-bottom:10px; color:var(--text-muted);">Duración:</label>
+                            <select id="rounds-input" class="team-input" style="width:100%;">
+                                <option value="5">Rápida (5 Rondas)</option>
+                                <option value="10" selected>Normal (10 Rondas)</option>
+                                <option value="20">Maratón (20 Rondas)</option>
+                            </select>
+                        </div>
+
+                        <button id="btn-create-confirm" class="btn-primary full-width">¡CREAR!</button>
+                        <button class="btn-text btn-close-modal" style="margin-top:10px;">Cancelar</button>
+                    </div>
+                </div>
+
+                <!-- MODAL JOIN -->
+                <div id="modal-join-room" class="modal hidden">
+                    <div class="modal-content">
+                        <h3>Código de Sala</h3>
+                        <p style="font-size:0.9rem; color:var(--text-muted); margin-bottom:15px;">Pídele el código al
+                            anfitrión</p>
+
+                        <input type="text" id="room-code-input" class="team-input center-text" placeholder="ABCD"
+                            maxlength="4" style="text-transform:uppercase; font-size: 2rem; letter-spacing: 5px;">
+
+                        <button id="btn-join-confirm" class="btn-primary full-width"
+                            style="margin-top:20px;">ENTRAR</button>
+                        <button class="btn-text btn-close-modal" style="margin-top:10px;">Cancelar</button>
+                    </div>
+                </div>
+
+                <!-- STEP 2: WAITING ROOM -->
+                <div id="lobby-waiting" class="hidden" style="text-align: center;">
+                    <br>
+                    <p style="color:var(--text-muted);">Estás en la sala:</p>
+                    <div class="room-code-badge"
+                        style="font-size: 3rem; font-weight: 900; letter-spacing: 5px; color: var(--accent); text-shadow: 0 0 20px rgba(111, 0, 255, 0.5); margin: 10px 0;">
+                        ...</div>
+
+                    <div
+                        style="background: rgba(255,255,255,0.05); padding: 20px; border-radius: 15px; margin: 20px 0;">
+                        <h3 style="margin-bottom:15px;">Jugadores Conectados</h3>
+                        <div id="lobby-player-list" class="mini-scores"
+                            style="flex-wrap: wrap; justify-content: center;"></div>
+                    </div>
+
+                    <div id="host-controls" class="hidden">
+                        <p class="instruction">Esperando a que se unan todos...</p>
+                        <button id="btn-start-game" class="btn-primary full-width"
+                            style="font-size: 1.2rem; padding: 20px;">¡EMPEZAR PARTIDA!</button>
+                    </div>
+                    <div id="guest-controls" class="hidden">
+                        <p class="instruction active-pulse">Esperando al anfitrión...</p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- GAME SCREEN -->
+            <section id="screen-game" class="screen hidden">
+                <!-- Persistent Scoreboard -->
+                <div class="scoreboard-bar">
+                    <div class="round-indicator">Ronda <span id="current-round">1</span>/<span
+                            id="total-rounds">10</span>
+                    </div>
+                    <div id="mini-scoreboard" class="mini-scores">
+                        <!-- Dynamic team scores will go here -->
+                    </div>
+                </div>
+
+                <div id="turn-indicator" class="turn-banner">
+                    Turno de: <span id="current-turn-team" class="highlight">Equipo 1</span>
+                </div>
+
+                <div class="timeline-container-wrapper">
+                    <button id="scroll-left" class="scroll-btn left">&lt;</button>
+                    <div class="timeline-scroll-area" id="timeline-area">
+                        <!-- Timeline items will be injected here -->
+                        <div class="timeline-line"></div>
+                    </div>
+                    <button id="scroll-right" class="scroll-btn right">&gt;</button>
+                </div>
+
+                <div class="active-card-area">
+                    <p class="instruction">Pulsa en un hueco (+) o introduce el año exacto</p>
+                    <div id="card-mystery" class="timeline-card mystery is-draggable">
+                        <!-- Dynamic Content -->
+                        <div class="card-icon">❓</div>
+                        <div class="card-content">
+                            <h3>???</h3>
+                        </div>
+                    </div>
+
+                    <div id="year-input-area" class="year-input-container">
+                        <label>¿Año Exacto? (+100pts)</label>
+                        <input type="number" id="input-exact-year" class="input-year-styled" placeholder="Ej: 2012">
+                    </div>
+
+                    <button id="btn-toggle-year" class="btn-text">Tengo un pálpito (Escribir Año)</button>
+
+                    <div class="action-buttons">
+                        <button id="btn-reveal" class="btn-primary">CONFIRMAR</button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ROUND RESULT MODAL (Overlay) -->
+            <div id="modal-result" class="modal hidden">
+                <div class="modal-content">
+                    <div id="result-icon" class="result-emoji">🎯</div>
+                    <h2 id="result-title">¡EXACTO!</h2>
+                    <p id="result-message">Sucedió en 2012</p>
+                    <div class="points-badge" id="result-points">+100</div>
+                    <button id="btn-next-turn" class="btn-primary">Siguiente Turno</button>
+                </div>
+            </div>
+
+            <!-- END GAME SCREEN -->
+            <section id="screen-end" class="screen hidden">
+                <h2>🏆 Clasificación Final</h2>
+                <div id="leaderboard" class="leaderboard">
+                    <!-- Scores -->
+                </div>
+                <button id="btn-restart" class="btn-secondary">Jugar Otra Vez</button>
+            </section>
+
+    </div>
+
+    <!-- SCRIPTS -->
+    <script type="module" src="js/app.js"></script>
+</body>
+
+</html>
